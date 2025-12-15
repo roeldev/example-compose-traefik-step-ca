@@ -1,0 +1,40 @@
+services:
+  step-ca:
+    image: smallstep/step-ca:0.29.0 # https://hub.docker.com/r/smallstep/step-ca
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    user: 1000:1000
+    hostname: step-ca.svc.lan
+    networks:
+      traefik-public:
+        aliases:
+          - step-ca.svc.traefik-public.local
+    volumes:
+      - "/mnt/pool/apps/step-ca/data:/home/step"
+    secrets:
+      - root_ca.crt
+      - root_ca_key
+      - root_ca_key_password
+    environment:
+      DOCKER_STEPCA_INIT_NAME: My intermediate CA
+      DOCKER_STEPCA_INIT_DEPLOYMENT_TYPE: standalone
+      DOCKER_STEPCA_INIT_DNS_NAMES: step-ca.svc.lan,step-ca.svc.traefik-public.local,step-ca
+      DOCKER_STEPCA_INIT_ACME: true
+    labels:
+      - "traefik.enable=true"
+      - "traefik.tcp.routers.step-ca.tls.passthrough=true"
+      - "traefik.tcp.routers.step-ca.rule=HostSNI(`step-ca.svc.lan`)"
+      - "traefik.tcp.services.step-ca.loadbalancer.server.port=9000"
+
+networks:
+  traefik-public:
+    external: true
+
+secrets:
+  root_ca.crt:
+    file: /mnt/pool/app-manifests/step-ca/root_ca.crt
+  root_ca_key:
+    file: /mnt/pool/apps/step-ca/secrets/root_ca_key
+  root_ca_key_password:
+    file: /mnt/pool/apps/step-ca/secrets/root_ca_key_password

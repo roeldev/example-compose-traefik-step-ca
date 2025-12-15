@@ -1,0 +1,17 @@
+services:
+  whoami:
+    image: traefik/whoami:latest # https://hub.docker.com/r/traefik/whoami
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges=true
+    user: 1000:1000
+    networks:
+      - traefik-public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.whoami.rule=Host(`whoami.svc.lan`)"
+
+networks:
+  traefik-public:
+    external: true

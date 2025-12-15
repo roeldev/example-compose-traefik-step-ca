@@ -1,0 +1,69 @@
+services:
+  traefik:
+    image: traefik:v3.6.4 # https://hub.docker.com/_/traefik
+    depends_on:
+      - download-certs
+      - socket-proxy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    user: 1000:1000
+    deploy:
+      resources:
+        limits:
+          cpus: 2
+          memory: 2048M
+    networks:
+      - traefik-public
+      - internal_socket-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - "/mnt/pool/app-manifests/traefik/traefik.yaml:/etc/traefik/traefik.yml:ro"
+      - "/mnt/pool/app-manifests/traefik/dynamic-config:/etc/traefik/dynamic-config:ro"
+      - "/mnt/pool/apps/traefik/acme:/etc/traefik/acme:rw"
+      - "/mnt/pool/apps/traefik/certs:/etc/traefik/certs:ro"
+    environment:
+      TZ: Etc/UTC
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.svc.lan`)"
+      - "traefik.http.routers.traefik-dashboard.service=api@internal"
+      - "traefik.http.services.traefik-dashboard.loadbalancer.server.port=8080"
+
+  download-certs:
+    image: alpine/curl:8.14.1
+    security_opt:
+      - no-new-privileges:true
+    user: 1000:1000
+    networks:
+      - traefik-public
+    volumes:
+      - "/mnt/pool/apps/traefik/certs:/etc/certs:rw"
+    command: --insecure https://step-ca.svc.traefik-public.local:9000/roots.pem --output /etc/certs/roots.pem
+
+  socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.4.1
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: 2
+          memory: 256M
+    networks:
+      - internal_socket-proxy
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      SERVICES: 1
+      TASKS: 1
+
+networks:
+  traefik-public: # docker network create --attachable traefik-public
+    external: true
+  internal_socket-proxy:
